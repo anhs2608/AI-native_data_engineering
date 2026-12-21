@@ -1,0 +1,88 @@
+// ERD - E-commerce OLTP (schema core)
+// Dán toàn bộ file này vào https://dbdiagram.io để xem sơ đồ
+
+Project ecommerce_oltp {
+  database_type: 'PostgreSQL'
+  Note: 'Lab 1 - OLTP normalized, schema core'
+}
+
+Table core.categories {
+  category_id varchar(6) [pk, note: 'CAT001']
+  category_name varchar(100) [not null, unique]
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table core.customers {
+  customer_id varchar(9) [pk, note: 'CUS000001']
+  full_name varchar(150) [not null]
+  email varchar(255) [not null, unique, note: 'unique theo lower(email), check format']
+  phone varchar(20)
+  city varchar(100)
+  segment varchar(30)
+  status varchar(10) [not null, note: 'active | inactive']
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table core.products {
+  product_id varchar(9) [pk, note: 'PRD000001']
+  category_id varchar(6) [not null, ref: > core.categories.category_id]
+  product_name varchar(200) [not null]
+  unit_price numeric(14,2) [not null, note: '>= 0']
+  cost_price numeric(14,2) [not null, note: '>= 0']
+  status varchar(15) [not null, note: 'active | inactive | discontinued']
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table core.orders {
+  order_id varchar(9) [pk, note: 'ORD000001']
+  customer_id varchar(9) [not null, ref: > core.customers.customer_id]
+  order_date timestamptz [not null]
+  status varchar(10) [not null, note: 'pending | confirmed | shipped | completed | cancelled']
+  channel varchar(15) [not null, note: 'web | mobile_app | social']
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    order_date
+    (status, order_date)
+  }
+}
+
+Table core.order_items {
+  order_item_id varchar(11) [pk, note: 'ITM00000001']
+  order_id varchar(9) [not null, ref: > core.orders.order_id]
+  product_id varchar(9) [not null, ref: > core.products.product_id]
+  quantity integer [not null, note: '> 0']
+  unit_price numeric(14,2) [not null, note: '>= 0, giá tại thời điểm mua']
+  discount_amount numeric(14,2) [not null, default: 0, note: '0 <= discount <= quantity * unit_price']
+  gross_amount numeric(14,2) [note: 'generated: quantity * unit_price']
+  net_amount numeric(14,2) [note: 'generated: gross - discount']
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table core.payments {
+  payment_id varchar(9) [pk, note: 'PAY000001']
+  order_id varchar(9) [not null, ref: > core.orders.order_id]
+  payment_date timestamptz [not null, note: '>= orders.order_date (trigger)']
+  amount numeric(14,2) [not null, note: '>= 0']
+  payment_method varchar(15) [not null, note: 'cash | bank_transfer | card | e_wallet']
+  status varchar(10) [not null, note: 'pending | success | failed | refunded']
+  source_system varchar(50) [not null]
+  ingested_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
